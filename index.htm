@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rent Ledger & Past Due Calculator</title>
+<style>
+/* ============================================================
+   CSS VARIABLES & RESET
+   ============================================================ */
+:root {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-alt: #f8f9fb;
+  --border: #e3e6ec;
+  --border-soft: #eef0f5;
+
+  --text-primary: #0f1724;
+  --text-secondary: #4a5568;
+  --text-muted: #8492a6;
+  --text-inverse: #ffffff;
+
+  --accent: #1a56db;
+  --accent-light: #ebf0fd;
+  --accent-hover: #1346c2;
+
+  --green: #0e9f6e;
+  --green-light: #e3fcf4;
+  --red: #e02424;
+  --red-light: #fdf2f2;
+  --yellow: #c27803;
+  --yellow-light: #fdf6e3;
+
+  --shadow-sm: 0 1px 3px rgba(15,23,36,0.06), 0 1px 2px rgba(15,23,36,0.04);
+  --shadow-md: 0 4px 12px rgba(15,23,36,0.08), 0 2px 6px rgba(15,23,36,0.05);
+  --shadow-lg: 0 12px 32px rgba(15,23,36,0.10), 0 4px 12px rgba(15,23,36,0.06);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --font-heading: 'Georgia', 'Times New Roman', serif;
+  --font-body: 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Courier New', monospace;
+
+  --transition: 0.18s ease;
+  --sidebar-width: 230px;
+  --header-height: 60px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; scroll-behavior: smooth; }
+body { font-family: var(--font-body); background: var(--bg); color: var(--text-primary); min-height: 100vh; line-height: 1.6; }
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
+  grid-template-rows: var(--header-height) 1fr;
+  min-height: 100vh;
+}
+
+/* HEADER */
+.app-header {
+  grid-column: 1 / -1;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: var(--shadow-sm);
+}
+
+.logo-icon {
+  width: 32px; height: 32px;
+  background: var(--accent);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  color: white;
+}
+
+.logo-text { font-family: var(--font-heading); font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+.header-div { width: 1px; height: 26px; background: var(--border); }
+.header-sub { font-size: 0.78rem; color: var(--text-muted); }
+.header-spacer { flex: 1; }
+.header-actions { display: flex; gap: 8px; align-items: center; }
+
+/* SIDEBAR */
+.app-sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 16px 0;
+  position: sticky;
+  top: var(--header-height);
+  height: calc(100vh - var(--header-height));
+  overflow-y: auto;
+}
+
+.sidebar-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); padding: 10px 14px 4px; }
+
+.sidebar-link {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 14px;
+  font-size: 0.85rem; color: var(--text-secondary);
+  cursor: pointer; border: none; background: none;
+  width: 100%; text-align: left;
+  border-radius: 0;
+  transition: all var(--transition);
+}
+.sidebar-link:hover { background: var(--bg); color: var(--text-primary); }
+.sidebar-link.active { background: var(--accent-light); color: var(--accent); font-weight: 600; border-right: 2px solid var(--accent); }
+
+/* MAIN */
+.app-main { padding: 24px 24px 60px; overflow-y: auto; }
+
+/* ============================================================
+   SECTIONS
+   ============================================================ */
+.section { display: none; }
+.section.active { display: block; }
+
+.section-header { margin-bottom: 20px; }
+.section-title { font-family: var(--font-heading); font-size: 1.45rem; font-weight: 700; color: var(--text-primary); letter-spacing: -0.02em; }
+.section-desc { font-size: 0.83rem; color: var(--text-muted); margin-top: 3px; }
+
+/* ============================================================
+   CARDS
+   ============================================================ */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-sm);
+}
+.card-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 14px; }
+
+/* ============================================================
+   SUMMARY GRID
+   ============================================================ */
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+
+.summary-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 16px 18px;
+  box-shadow: var(--shadow-sm); transition: box-shadow var(--transition);
+}
+.summary-card:hover { box-shadow: var(--shadow-md); }
+.summary-card.accent { background: var(--accent); border-color: var(--accent); }
+.summary-card.accent .sc-label { color: rgba(255,255,255,0.75); }
+.summary-card.accent .sc-value { color: white; }
+.summary-card.danger { background: var(--red-light); border-color: #f8b4b4; }
+.summary-card.danger .sc-value { color: var(--red); }
+.summary-card.danger .sc-label { color: var(--red); }
+.summary-card.success { background: var(--green-light); border-color: #a7f3d0; }
+.summary-card.success .sc-value { color: var(--green); }
+.summary-card.success .sc-label { color: var(--green); }
+
+.sc-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 8px; }
+.sc-value { font-family: var(--font-heading); font-size: 1.55rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; color: var(--text-primary); }
+.sc-sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; }
+
+/* ============================================================
+   FORMS
+   ============================================================ */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 14px; }
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-label { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+.form-input, .form-select, .form-textarea {
+  padding: 8px 11px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-size: 0.875rem; font-family: var(--font-body); color: var(--text-primary);
+  background: var(--surface); transition: all var(--transition); outline: none;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26,86,219,0.1);
+}
+.form-input::placeholder { color: var(--text-muted); }
+.form-textarea { resize: vertical; min-height: 68px; }
+.form-select {
+  cursor: pointer; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238492a6' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px;
+}
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 15px; border-radius: var(--radius-sm);
+  font-size: 0.83rem; font-weight: 600; cursor: pointer;
+  border: 1px solid transparent; transition: all var(--transition);
+  text-decoration: none; white-space: nowrap; font-family: var(--font-body);
+}
+.btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+.btn-primary:hover { background: var(--accent-hover); box-shadow: 0 4px 10px rgba(26,86,219,0.25); }
+.btn-secondary { background: var(--surface); color: var(--text-secondary); border-color: var(--border); }
+.btn-secondary:hover { background: var(--bg); color: var(--text-primary); }
+.btn-danger { background: var(--red-light); color: var(--red); border-color: #f8b4b4; }
+.btn-danger:hover { background: #fde8e8; }
+.btn-success { background: var(--green-light); color: var(--green); border-color: #a7f3d0; }
+.btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }
+.mt-20 { margin-top: 20px; }
+.mb-20 { margin-bottom: 20px; }
+.mb-24 { margin-bottom: 24px; }
+
+/* ============================================================
+   DIVIDER
+   ============================================================ */
+.divider { height: 1px; background: var(--border); margin: 18px 0; }
+
+/* ============================================================
+   LEDGER TABLE
+   ============================================================ */
+.ledger-wrapper { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm); }
+.ledger-toolbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; background: var(--surface);
+  border-bottom: 1px solid var(--border); flex-wrap: wrap;
+}
+
+.search-wrap { position: relative; flex: 1; min-width: 160px; }
+.search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.search-input {
+  width: 100%; padding: 7px 9px 7px 30px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-size: 0.83rem; outline: none; transition: all var(--transition); background: var(--bg);
+}
+.search-input:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px rgba(26,86,219,0.1); }
+
+.ledger-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+thead { position: sticky; top: 0; z-index: 10; }
+thead tr { background: var(--surface-alt); }
+th {
+  padding: 10px 13px; font-size: 0.68rem; font-weight: 700;
+  letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--text-muted); border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+th.num, td.num { text-align: right; }
+td { padding: 10px 13px; border-bottom: 1px solid var(--border-soft); color: var(--text-primary); vertical-align: middle; }
+tbody tr { transition: background var(--transition); }
+tbody tr:hover { background: var(--bg); }
+tbody tr:last-child td { border-bottom: none; }
+tfoot tr { background: var(--surface-alt); }
+tfoot td { padding: 11px 13px; font-weight: 700; border-top: 2px solid var(--border); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 20px;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.badge-green { background: var(--green-light); color: var(--green); }
+.badge-red { background: var(--red-light); color: var(--red); }
+.badge-yellow { background: var(--yellow-light); color: var(--yellow); }
+.badge-blue { background: var(--accent-light); color: var(--accent); }
+.badge-gray { background: var(--border); color: var(--text-muted); }
+
+.balance-cell { font-family: var(--font-mono); font-size: 0.875rem; font-weight: 700; }
+.balance-pos { color: var(--red); }
+.balance-neg { color: var(--green); }
+.balance-zero { color: var(--text-muted); }
+.amt-charge { font-family: var(--font-mono); }
+.amt-pay { color: var(--green); font-family: var(--font-mono); }
+.amt-cred { color: var(--accent); font-family: var(--font-mono); }
+
+/* ============================================================
+   CALCULATOR
+   ============================================================ */
+.calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.calc-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
+.calc-row:last-child { border-bottom: none; }
+.calc-label { font-size: 0.875rem; color: var(--text-secondary); }
+.calc-value { font-family: var(--font-mono); font-weight: 700; font-size: 0.9rem; }
+.cv-pos { color: var(--red); }
+.cv-neg { color: var(--green); }
+.cv-acc { color: var(--accent); }
+
+.recoverable-box {
+  background: var(--red-light); border: 2px solid #f8b4b4;
+  border-radius: var(--radius-md); padding: 18px 22px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.rec-label { font-size: 0.875rem; font-weight: 700; color: var(--red); }
+.rec-sub { font-size: 0.75rem; color: var(--red); margin-top: 2px; opacity: 0.75; }
+.rec-amt { font-family: var(--font-heading); font-size: 2.2rem; font-weight: 700; color: var(--red); letter-spacing: -0.04em; }
+
+/* ============================================================
+   MODAL
+   ============================================================ */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(15,23,36,0.5); z-index: 1000;
+  align-items: center; justify-content: center; padding: 20px;
+  backdrop-filter: blur(3px);
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface); border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg); width: 100%; max-width: 500px;
+  max-height: 85vh; overflow-y: auto;
+  animation: mIn 0.2s ease;
+}
+@keyframes mIn { from { transform: scale(0.95) translateY(10px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+.modal-header { padding: 18px 22px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.modal-title { font-family: var(--font-heading); font-size: 1.05rem; font-weight: 700; }
+.modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: 4px; transition: all var(--transition); }
+.modal-close:hover { background: var(--bg); color: var(--text-primary); }
+.modal-body { padding: 18px 22px; }
+.modal-footer { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; gap: 9px; justify-content: flex-end; }
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+.toast-cont { position: fixed; bottom: 22px; right: 22px; z-index: 2000; display: flex; flex-direction: column; gap: 9px; }
+.toast {
+  background: var(--text-primary); color: white;
+  padding: 11px 16px; border-radius: var(--radius-md); font-size: 0.83rem;
+  box-shadow: var(--shadow-lg); display: flex; align-items: center; gap: 9px;
+  animation: tIn 0.25s ease; max-width: 280px;
+}
+.toast.success { background: var(--green); }
+.toast.error { background: var(--red); }
+.toast.info { background: var(--accent); }
+@keyframes tIn { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes tOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(30px); opacity: 0; } }
+.toast.out { animation: tOut 0.25s ease forwards; }
+
+/* ============================================================
+   EMPTY STATE
+   ============================================================ */
+.empty-state { padding: 48px 20px; text-align: center; }
+.empty-icon { font-size: 2rem; margin-bottom: 10px; opacity: 0.35; }
+.empty-title { font-size: 0.95rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+.empty-desc { font-size: 0.82rem; color: var(--text-muted); }
+
+.tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; background: var(--border); color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* ============================================================
+   MOBILE NAV
+   ============================================================ */
+.mobile-nav {
+  display: none; position: fixed; bottom: 0; left: 0; right: 0;
+  background: var(--surface); border-top: 1px solid var(--border);
+  z-index: 200; box-shadow: 0 -4px 14px rgba(15,23,36,0.07);
+}
+.mobile-nav-items { display: flex; width: 100%; }
+.mobile-nav-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 4px 10px; font-size: 0.6rem; font-weight: 700;
+  color: var(--text-muted); cursor: pointer; border: none; background: none;
+  letter-spacing: 0.04em; text-transform: uppercase; transition: color var(--transition);
+}
+.mobile-nav-item.active, .mobile-nav-item:hover { color: var(--accent); }
+
+/* ============================================================
+   PRINT
+   ============================================================ */
+@media print {
+  .app-sidebar, .app-header, .ledger-toolbar, .btn-group, .mobile-nav, .toast-cont { display: none !important; }
+  .app-shell { display: block; }
+  .app-main { padding: 10px; }
+  .section { display: block !important; }
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 860px) {
+  :root { --sidebar-width: 0px; }
+  .app-sidebar { display: none; }
+  .app-shell { grid-template-columns: 1fr; }
+  .app-main { padding: 16px 14px 70px; }
+  .calc-grid { grid-template-columns: 1fr; }
+  .mobile-nav { display: block; }
+}
+@media (max-width: 560px) {
+  .summary-grid { grid-template-columns: 1fr 1fr; }
+  .form-grid { grid-template-columns: 1fr; }
+  .header-sub, .header-div { display: none; }
+  .recoverable-box { flex-direction: column; gap: 10px; text-align: center; }
+}
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- HEADER -->
+  <header class="app-header">
+    <div class="logo-icon">
+      <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M9 7H6a2 2 0 00-2 2v9a2 2 0 002 2h9a2 2 0 002-2v-3"/><path d="M9 14h6m-3-3v6"/><rect x="9" y="3" width="12" height="9" rx="2"/></svg>
+    </div>
+    <span class="logo-text">LedgerPro</span>
+    <div class="header-div"></div>
+    <span class="header-sub">Rent Ledger &amp; Past Due Calculator</span>
+    <div class="header-spacer"></div>
+    <div class="header-actions">
+      <button class="btn btn-secondary btn-sm" onclick="exportCSV()">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4m4-5l5 5 5-5m-5 5V3"/></svg>
+        CSV
+      </button>
+      <button class="btn btn-secondary btn-sm" onclick="window.print()">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Print
+      </button>
+      <button class="btn btn-primary btn-sm" onclick="openPayModal()">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Payment
+      </button>
+    </div>
+  </header>
+
+  <!-- SIDEBAR -->
+  <nav class="app-sidebar">
+    <div class="sidebar-label">Overview</div>
+    <button class="sidebar-link active" data-sec="dashboard" onclick="goTo('dashboard',this)">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </button>
+    <button class="sidebar-link" data-sec="ledger" onclick="goTo('ledger',this)">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Rent Ledger
+    </button>
+    <button class="sidebar-link" data-sec="calculator" onclick="goTo('calculator',this)">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="12" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/><line x1="8" y1="18" x2="12" y2="18"/></svg>
+      Past Due Calculator
+    </button>
+    <div class="sidebar-label" style="margin-top:6px">Configuration</div>
+    <button class="sidebar-link" data-sec="setup" onclick="goTo('setup',this)">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      Rent Setup
+    </button>
+    <button class="sidebar-link" data-sec="tenant" onclick="goTo('tenant',this)">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Tenant Info
+    </button>
+    <button class="sidebar-link" data-sec="payments" onclick="goTo('payments',this)">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+      Payment History
+    </button>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="app-main">
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="section active">
+      <div class="section-header">
+        <div class="section-title">Dashboard</div>
+        <div class="section-desc">Overview of rent status and running balance</div>
+      </div>
+      <div class="summary-grid" id="dashGrid"></div>
+      <div class="card">
+        <div class="card-title">Recent Activity</div>
+        <div class="ledger-scroll">
+          <table>
+            <thead><tr>
+              <th>Date</th><th>Description</th><th>Status</th>
+              <th class="num">Charge</th><th class="num">Payment</th><th class="num">Balance</th>
+            </tr></thead>
+            <tbody id="dashBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEDGER -->
+    <section id="ledger" class="section">
+      <div class="section-header">
+        <div class="section-title">Rent Ledger</div>
+        <div class="section-desc">Complete 12-month running balance of all charges and payments</div>
+      </div>
+      <div class="ledger-wrapper">
+        <div class="ledger-toolbar">
+          <div class="search-wrap">
+            <span class="search-icon"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+            <input class="search-input" type="text" placeholder="Search ledger…" id="ledgerSearch" oninput="renderLedger()" />
+          </div>
+          <select class="form-select btn-sm" id="ledgerFilter" onchange="renderLedger()" style="font-size:0.78rem;padding:6px 26px 6px 10px;min-width:140px">
+            <option value="all">All Entries</option>
+            <option value="charges">Charges Only</option>
+            <option value="payments">Payments Only</option>
+            <option value="overdue">Overdue</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="openPayModal()">+ Payment</button>
+        </div>
+        <div class="ledger-scroll">
+          <table>
+            <thead><tr>
+              <th>Date</th><th>Description</th><th>Status</th>
+              <th class="num">Charges</th><th class="num">Payments</th><th class="num">Credits</th><th class="num">Balance</th>
+            </tr></thead>
+            <tbody id="ledgerBody"></tbody>
+            <tfoot id="ledgerFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CALCULATOR -->
+    <section id="calculator" class="section">
+      <div class="section-header">
+        <div class="section-title">Past Due Calculator</div>
+        <div class="section-desc">Legal recovery amounts, balance breakdown, and fee summary</div>
+      </div>
+      <div class="summary-grid" id="calcGrid"></div>
+      <div class="calc-grid mt-20">
+        <div class="card">
+          <div class="card-title">Balance Breakdown</div>
+          <div id="calcBreakdown"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Late Fee Detail</div>
+          <div id="calcFees"></div>
+        </div>
+      </div>
+      <div class="card mt-16">
+        <div class="card-title">Legally Recoverable Amount</div>
+        <div class="recoverable-box">
+          <div>
+            <div class="rec-label">Total Past Due Rent (Recoverable)</div>
+            <div class="rec-sub">Unpaid rent only — late fees tracked separately</div>
+          </div>
+          <div class="rec-amt" id="recAmt">$0.00</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETUP -->
+    <section id="setup" class="section">
+      <div class="section-header">
+        <div class="section-title">Rent Setup</div>
+        <div class="section-desc">Configure rent amounts, due dates, fees, and lease terms</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Rent Configuration</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Monthly Rent Amount</label>
+            <input class="form-input" type="number" id="monthlyRent" placeholder="1500.00" min="0" step="0.01" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Rent Due Day of Month</label>
+            <input class="form-input" type="number" id="rentDueDay" placeholder="1" min="1" max="31" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Lease Start Date</label>
+            <input class="form-input" type="date" id="leaseStart" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Lease End Date</label>
+            <input class="form-input" type="date" id="leaseEnd" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Frequency</label>
+            <select class="form-select" id="payFreq">
+              <option value="monthly">Monthly</option>
+              <option value="biweekly">Bi-Weekly</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Late Fee Amount ($)</label>
+            <input class="form-input" type="number" id="lateFeeAmt" placeholder="50.00" min="0" step="0.01" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Grace Period (Days)</label>
+            <input class="form-input" type="number" id="gracePeriod" placeholder="5" min="0" max="30" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Security Deposit ($)</label>
+            <input class="form-input" type="number" id="secDeposit" placeholder="0.00" min="0" step="0.01" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Initial Credit ($)</label>
+            <input class="form-input" type="number" id="initCredit" placeholder="0.00" min="0" step="0.01" />
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="saveSetup()">Save Setup &amp; Regenerate</button>
+          <button class="btn btn-secondary" onclick="loadSetup()">Reset to Saved</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TENANT -->
+    <section id="tenant" class="section">
+      <div class="section-header">
+        <div class="section-title">Tenant Information</div>
+        <div class="section-desc">Tenant and property details for legal notices</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Tenant &amp; Property Details</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Tenant Full Name</label>
+            <input class="form-input" type="text" id="tenantName" placeholder="John Doe" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Property Address</label>
+            <input class="form-input" type="text" id="propAddr" placeholder="123 Main Street" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Unit Number</label>
+            <input class="form-input" type="text" id="unitNum" placeholder="Apt 2B" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">City, State, ZIP</label>
+            <input class="form-input" type="text" id="cityState" placeholder="Los Angeles, CA 90001" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Number of Bedrooms</label>
+            <input class="form-input" type="number" id="bedrooms" placeholder="2" min="0" max="20" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Landlord / Manager Name</label>
+            <input class="form-input" type="text" id="landlordName" placeholder="Jane Smith" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Landlord Phone</label>
+            <input class="form-input" type="tel" id="landlordPhone" placeholder="(555) 000-0000" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Landlord Email</label>
+            <input class="form-input" type="email" id="landlordEmail" placeholder="landlord@email.com" />
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="saveTenant()">Save Tenant Info</button>
+          <button class="btn btn-danger btn-sm" onclick="clearTenant()">Clear All</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAYMENTS -->
+    <section id="payments" class="section">
+      <div class="section-header">
+        <div class="section-title">Payment History</div>
+        <div class="section-desc">All recorded payments — applied oldest-first</div>
+      </div>
+      <div class="btn-group mb-20">
+        <button class="btn btn-primary" onclick="openPayModal()">+ Record Payment</button>
+      </div>
+      <div class="ledger-wrapper">
+        <div class="ledger-scroll">
+          <table>
+            <thead><tr>
+              <th>Date</th><th class="num">Amount</th><th>Method</th><th>Reference</th><th>Notes</th><th></th>
+            </tr></thead>
+            <tbody id="payHistBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- MOBILE NAV -->
+<nav class="mobile-nav">
+  <div class="mobile-nav-items">
+    <button class="mobile-nav-item active" data-sec="dashboard" onclick="goTo('dashboard',this)">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Dash
+    </button>
+    <button class="mobile-nav-item" data-sec="ledger" onclick="goTo('ledger',this)">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/></svg>
+      Ledger
+    </button>
+    <button class="mobile-nav-item" data-sec="calculator" onclick="goTo('calculator',this)">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/></svg>
+      Calc
+    </button>
+    <button class="mobile-nav-item" data-sec="setup" onclick="goTo('setup',this)">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+      Setup
+    </button>
+    <button class="mobile-nav-item" data-sec="payments" onclick="goTo('payments',this)">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+      Pay
+    </button>
+  </div>
+</nav>
+
+<!-- PAYMENT MODAL -->
+<div class="modal-overlay" id="payModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Record Tenant Payment</div>
+      <button class="modal-close" onclick="closePayModal()">
+        <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Payment Date</label>
+          <input class="form-input" type="date" id="pDate" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Payment Amount ($)</label>
+          <input class="form-input" type="number" id="pAmount" placeholder="0.00" min="0" step="0.01" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Payment Method</label>
+          <select class="form-select" id="pMethod">
+            <option value="cash">Cash</option>
+            <option value="check">Check</option>
+            <option value="zelle">Zelle</option>
+            <option value="ach">ACH / Bank Transfer</option>
+            <option value="venmo">Venmo</option>
+            <option value="money_order">Money Order</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Reference Number</label>
+          <input class="form-input" type="text" id="pRef" placeholder="Check #, Transaction ID…" />
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Notes</label>
+          <textarea class="form-textarea" id="pNotes" placeholder="Optional notes…"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closePayModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="addPayment()">Record Payment</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-cont" id="toastCont"></div>
+
+<script>
+/* ============================================================
+   STORAGE MANAGER
+   ============================================================ */
+const Store = {
+  get(k, d = null) { try { const v = localStorage.getItem('rl_' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('rl_' + k, JSON.stringify(v)); } catch {} },
+  del(k) { localStorage.removeItem('rl_' + k); }
+};
+
+/* ============================================================
+   DEFAULT STATE
+   ============================================================ */
+function defaultLeaseStart() {
+  const d = new Date(); d.setMonth(d.getMonth() - 11); d.setDate(1);
+  return d.toISOString().split('T')[0];
+}
+function defaultLeaseEnd() {
+  const d = new Date(); d.setFullYear(d.getFullYear() + 1);
+  return d.toISOString().split('T')[0];
+}
+
+const DEFS = {
+  setup: { monthlyRent: 1500, rentDueDay: 1, leaseStart: defaultLeaseStart(), leaseEnd: defaultLeaseEnd(), payFreq: 'monthly', lateFeeAmt: 50, gracePeriod: 5, secDeposit: 0, initCredit: 0 },
+  tenant: { tenantName: '', propAddr: '', unitNum: '', cityState: '', bedrooms: 2, landlordName: '', landlordPhone: '', landlordEmail: '' }
+};
+
+/* ============================================================
+   APP STATE
+   ============================================================ */
+const S = {
+  setup: Store.get('setup', { ...DEFS.setup }),
+  tenant: Store.get('tenant', { ...DEFS.tenant }),
+  payments: Store.get('payments', []),
+  ledger: []
+};
+
+/* ============================================================
+   UTILITIES
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const fx = v => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(v || 0);
+const fDate = s => { if (!s) return ''; const d = new Date(s + 'T12:00:00'); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+const iso = d => d.toISOString().split('T')[0];
+const addMo = (d, n) => { const r = new Date(d); r.setMonth(r.getMonth() + n); return r; };
+const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+const addWks = (d, n) => addDays(d, n * 7);
+const pd = s => s ? new Date(s + 'T12:00:00') : null;
+const esc = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const n = (el, f) => f ? (parseFloat(el.value) || 0) : (parseInt(el.value) || 0);
+
+/* ============================================================
+   CHARGE GENERATOR
+   ============================================================ */
+function genCharges() {
+  const rs = S.setup;
+  const charges = [];
+  const today = new Date();
+  const leaseStart = pd(rs.leaseStart);
+  if (!leaseStart) return charges;
+  const leaseEnd = pd(rs.leaseEnd) || addMo(today, 12);
+  const cutoff = leaseEnd < today ? leaseEnd : today;
+  const rent = parseFloat(rs.monthlyRent) || 0;
+
+  if (rs.payFreq === 'monthly') {
+    let d = new Date(leaseStart.getFullYear(), leaseStart.getMonth(), parseInt(rs.rentDueDay) || 1);
+    if (d < leaseStart) d = addMo(d, 1);
+    const limit = addMo(cutoff, 1);
+    let safety = 0;
+    while (d <= limit && safety++ < 150) {
+      charges.push({ date: iso(d), amount: rent, desc: 'Monthly Rent — ' + d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) });
+      d = addMo(d, 1);
+    }
+  } else if (rs.payFreq === 'biweekly') {
+    let d = new Date(leaseStart), cnt = 0, safety = 0;
+    while (d <= cutoff && safety++ < 300) {
+      charges.push({ date: iso(d), amount: rent / 2, desc: `Bi-Weekly Rent #${++cnt}` });
+      d = addWks(d, 2);
+    }
+  } else {
+    let d = new Date(leaseStart), cnt = 0, safety = 0;
+    while (d <= cutoff && safety++ < 600) {
+      charges.push({ date: iso(d), amount: rent / 4, desc: `Weekly Rent #${++cnt}` });
+      d = addWks(d, 1);
+    }
+  }
+
+  if (parseFloat(rs.initCredit) > 0) {
+    charges.unshift({ date: iso(leaseStart), amount: 0, credit: parseFloat(rs.initCredit), desc: 'Initial Credit / Prepayment', isCredit: true });
+  }
+
+  return charges;
+}
+
+/* ============================================================
+   LEDGER BUILDER
+   ============================================================ */
+function buildLedger() {
+  const rs = S.setup;
+  const grace = parseInt(rs.gracePeriod) || 0;
+  const lf = parseFloat(rs.lateFeeAmt) || 0;
+  const rawCharges = genCharges();
+
+  // Build raw entries
+  let entries = [];
+
+  rawCharges.forEach(c => {
+    entries.push({
+      id: uid(), date: c.date, type: c.isCredit ? 'credit' : 'charge',
+      desc: c.desc, charge: c.isCredit ? 0 : c.amount,
+      payment: 0, credit: c.isCredit ? c.credit : 0,
+      isLateFee: false, notes: ''
+    });
+  });
+
+  S.payments.forEach(p => {
+    entries.push({
+      id: p.id, date: p.date, type: 'payment',
+      desc: 'Payment — ' + p.method.toUpperCase() + (p.ref ? ' #' + p.ref : ''),
+      charge: 0, payment: parseFloat(p.amount) || 0, credit: 0,
+      isLateFee: false, notes: p.notes || ''
+    });
+  });
+
+  // Sort ascending by date
+  entries.sort((a, b) => a.date.localeCompare(b.date));
+
+  // Apply late fees
+  if (lf > 0) {
+    const toAdd = [];
+    const today = new Date();
+    entries.filter(e => e.type === 'charge' && !e.isLateFee).forEach(e => {
+      const dueDate = pd(e.date);
+      const graceEnd = addDays(dueDate, grace);
+      if (graceEnd >= today) return; // not past grace yet
+      const onTimePaid = entries.filter(p => p.type === 'payment' && pd(p.date) >= dueDate && pd(p.date) <= graceEnd).reduce((s, p) => s + p.payment, 0);
+      if (onTimePaid < e.charge) {
+        const feeDate = addDays(graceEnd, 1);
+        // Only add late fee if it doesn't already exist
+        const alreadyHas = toAdd.some(x => x.isLateFee && x.date === iso(feeDate) && Math.abs(x.charge - lf) < 0.01);
+        if (!alreadyHas) {
+          toAdd.push({ id: uid(), date: iso(feeDate), type: 'charge', desc: 'Late Fee', charge: lf, payment: 0, credit: 0, isLateFee: true, notes: '' });
+        }
+      }
+    });
+    entries = entries.concat(toAdd).sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  // Running balance
+  let bal = 0;
+  entries.forEach(e => {
+    bal = bal + e.charge - e.payment - e.credit;
+    e.balance = bal;
+  });
+
+  S.ledger = entries;
+  return entries;
+}
+
+/* ============================================================
+   TOTALS
+   ============================================================ */
+function totals() {
+  const L = S.ledger;
+  const totalCharged = L.reduce((s, e) => s + (e.type === 'charge' ? e.charge : 0), 0);
+  const totalLateFees = L.reduce((s, e) => s + (e.isLateFee ? e.charge : 0), 0);
+  const totalRentCharged = totalCharged - totalLateFees;
+  const totalPayments = L.reduce((s, e) => s + e.payment, 0);
+  const totalCredits = L.reduce((s, e) => s + e.credit, 0);
+  const curBal = L.length ? L[L.length - 1].balance : 0;
+  const pastDue = Math.max(0, curBal);
+  const recov = Math.max(0, totalRentCharged - totalPayments - totalCredits);
+  return { totalCharged, totalLateFees, totalRentCharged, totalPayments, totalCredits, curBal, pastDue, recov };
+}
+
+/* ============================================================
+   STATUS HELPER
+   ============================================================ */
+function getStatus(e) {
+  if (e.type === 'payment') return { label: 'Payment', cls: 'badge-green' };
+  if (e.type === 'credit') return { label: 'Credit', cls: 'badge-blue' };
+  if (e.isLateFee) return { label: 'Late Fee', cls: 'badge-red' };
+  const today = new Date();
+  if (pd(e.date) > today) return { label: 'Upcoming', cls: 'badge-gray' };
+  if (e.balance <= 0) return { label: 'Paid', cls: 'badge-green' };
+  return { label: 'Overdue', cls: 'badge-red' };
+}
+
+/* ============================================================
+   RENDER DASHBOARD
+   ============================================================ */
+function renderDash() {
+  const t = totals();
+  $('dashGrid').innerHTML = [
+    { label: 'Total Rent Charged', val: fx(t.totalRentCharged), cls: 'accent', sub: 'Rent charges only' },
+    { label: 'Total Payments', val: fx(t.totalPayments), cls: 'success', sub: 'Received from tenant' },
+    { label: 'Outstanding Balance', val: fx(Math.abs(t.curBal)), cls: t.curBal > 0 ? 'danger' : '', sub: t.curBal > 0 ? 'Amount owed' : t.curBal < 0 ? 'Overpaid / Credit' : 'Fully paid' },
+    { label: 'Late Fees Assessed', val: fx(t.totalLateFees), cls: '', sub: 'Total assessed' }
+  ].map(c => `<div class="summary-card ${c.cls}"><div class="sc-label">${esc(c.label)}</div><div class="sc-value">${c.val}</div><div class="sc-sub">${esc(c.sub)}</div></div>`).join('');
+
+  const recent = [...S.ledger].reverse().slice(0, 8);
+  const tbody = $('dashBody');
+  if (!recent.length) { tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">No entries yet</div><div class="empty-desc">Configure Rent Setup to generate the ledger</div></div></td></tr>`; return; }
+  tbody.innerHTML = recent.map(e => {
+    const st = getStatus(e);
+    return `<tr>
+      <td style="white-space:nowrap;color:var(--text-muted);font-size:0.8rem">${fDate(e.date)}</td>
+      <td style="font-size:0.875rem">${esc(e.desc)}</td>
+      <td><span class="badge ${st.cls}">${st.label}</span></td>
+      <td class="num amt-charge">${e.charge > 0 ? fx(e.charge) : '—'}</td>
+      <td class="num amt-pay">${e.payment > 0 ? fx(e.payment) : '—'}</td>
+      <td class="num balance-cell ${e.balance > 0 ? 'balance-pos' : e.balance < 0 ? 'balance-neg' : 'balance-zero'}">${fx(e.balance)}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ============================================================
+   RENDER LEDGER
+   ============================================================ */
+function renderLedger() {
+  const q = ($('ledgerSearch')?.value || '').toLowerCase();
+  const filt = $('ledgerFilter')?.value || 'all';
+  const tbody = $('ledgerBody');
+  const foot = $('ledgerFoot');
+  if (!tbody) return;
+
+  let ents = S.ledger;
+  if (q) ents = ents.filter(e => e.desc.toLowerCase().includes(q) || e.date.includes(q));
+  if (filt === 'charges') ents = ents.filter(e => e.type === 'charge');
+  if (filt === 'payments') ents = ents.filter(e => e.type === 'payment');
+  if (filt === 'overdue') ents = ents.filter(e => e.balance > 0 && e.type === 'charge' && !e.isLateFee);
+
+  if (!ents.length) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">No entries found</div><div class="empty-desc">Try a different search or filter</div></div></td></tr>`;
+    foot.innerHTML = ''; return;
+  }
+
+  tbody.innerHTML = ents.map(e => {
+    const st = getStatus(e);
+    return `<tr>
+      <td style="white-space:nowrap;color:var(--text-muted);font-size:0.8rem">${fDate(e.date)}</td>
+      <td>
+        <div style="font-weight:500;font-size:0.875rem">${esc(e.desc)}</div>
+        ${e.notes ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:1px">${esc(e.notes)}</div>` : ''}
+      </td>
+      <td><span class="badge ${st.cls}">${st.label}</span></td>
+      <td class="num amt-charge">${e.charge > 0 ? fx(e.charge) : '—'}</td>
+      <td class="num amt-pay">${e.payment > 0 ? fx(e.payment) : '—'}</td>
+      <td class="num amt-cred">${e.credit > 0 ? fx(e.credit) : '—'}</td>
+      <td class="num balance-cell ${e.balance > 0 ? 'balance-pos' : e.balance < 0 ? 'balance-neg' : 'balance-zero'}">${fx(e.balance)}</td>
+    </tr>`;
+  }).join('');
+
+  const t = totals();
+  foot.innerHTML = `<tr>
+    <td colspan="3" style="text-align:right;font-size:0.68rem;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-muted)">TOTALS</td>
+    <td class="num">${fx(t.totalCharged)}</td>
+    <td class="num">${fx(t.totalPayments)}</td>
+    <td class="num">${fx(t.totalCredits)}</td>
+    <td class="num balance-cell ${t.curBal > 0 ? 'balance-pos' : t.curBal < 0 ? 'balance-neg' : 'balance-zero'}">${fx(t.curBal)}</td>
+  </tr>`;
+}
+
+/* ============================================================
+   RENDER CALCULATOR
+   ============================================================ */
+function renderCalc() {
+  const t = totals();
+  $('calcGrid').innerHTML = [
+    { label: 'Total Rent Charged', val: fx(t.totalRentCharged), cls: '', sub: 'Rent only, excl. late fees' },
+    { label: 'Total Payments Received', val: fx(t.totalPayments), cls: 'success', sub: 'All payments applied' },
+    { label: 'Total Credits Applied', val: fx(t.totalCredits), cls: '', sub: 'Initial & prepaid credits' },
+    { label: 'Past Due Balance', val: fx(t.pastDue), cls: t.pastDue > 0 ? 'danger' : 'success', sub: t.pastDue > 0 ? 'Immediately owed' : 'None outstanding' }
+  ].map(c => `<div class="summary-card ${c.cls}"><div class="sc-label">${esc(c.label)}</div><div class="sc-value">${c.val}</div><div class="sc-sub">${esc(c.sub)}</div></div>`).join('');
+
+  $('calcBreakdown').innerHTML = `
+    <div class="calc-row"><span class="calc-label">Rent Charged</span><span class="calc-value">${fx(t.totalRentCharged)}</span></div>
+    <div class="calc-row"><span class="calc-label">Late Fees Assessed</span><span class="calc-value cv-pos">${fx(t.totalLateFees)}</span></div>
+    <div class="calc-row"><span class="calc-label">Total Gross Charges</span><span class="calc-value">${fx(t.totalCharged)}</span></div>
+    <div class="calc-row"><span class="calc-label">Less: Payments</span><span class="calc-value cv-neg">− ${fx(t.totalPayments)}</span></div>
+    <div class="calc-row"><span class="calc-label">Less: Credits</span><span class="calc-value cv-acc">− ${fx(t.totalCredits)}</span></div>
+    <div class="calc-row" style="border-top:2px solid var(--border);margin-top:8px;padding-top:12px">
+      <span class="calc-label" style="font-weight:700;color:var(--text-primary)">Net Balance Due</span>
+      <span class="calc-value ${t.curBal > 0 ? 'cv-pos' : 'cv-neg'}" style="font-size:1.05rem">${fx(t.curBal)}</span>
+    </div>`;
+
+  const latefees = S.ledger.filter(e => e.isLateFee);
+  $('calcFees').innerHTML = !latefees.length
+    ? '<div class="empty-state" style="padding:28px 10px"><div class="empty-icon">✅</div><div class="empty-title">No late fees</div><div class="empty-desc">All payments within grace period</div></div>'
+    : latefees.map(e => `<div class="calc-row"><span class="calc-label" style="font-size:0.8rem">${fDate(e.date)}</span><span class="calc-value cv-pos">${fx(e.charge)}</span></div>`).join('')
+      + `<div class="calc-row" style="border-top:2px solid var(--border);margin-top:8px;padding-top:12px"><span class="calc-label" style="font-weight:700">Total Late Fees</span><span class="calc-value cv-pos" style="font-size:1.05rem">${fx(t.totalLateFees)}</span></div>`;
+
+  $('recAmt').textContent = fx(t.recov);
+}
+
+/* ============================================================
+   RENDER PAYMENT HISTORY
+   ============================================================ */
+function renderPayHist() {
+  const tbody = $('payHistBody');
+  if (!tbody) return;
+  if (!S.payments.length) {
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">💳</div><div class="empty-title">No payments recorded</div><div class="empty-desc">Click "Record Payment" to add one</div></div></td></tr>`;
+    return;
+  }
+  const sorted = [...S.payments].sort((a, b) => b.date.localeCompare(a.date));
+  tbody.innerHTML = sorted.map(p => `
+    <tr>
+      <td style="white-space:nowrap;color:var(--text-muted);font-size:0.8rem">${fDate(p.date)}</td>
+      <td class="num amt-pay" style="font-family:var(--font-mono);font-weight:700">${fx(p.amount)}</td>
+      <td><span class="tag">${esc(p.method.toUpperCase())}</span></td>
+      <td style="font-size:0.82rem;color:var(--text-muted)">${esc(p.ref || '—')}</td>
+      <td style="font-size:0.82rem;color:var(--text-muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.notes || '—')}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="removePayment('${p.id}')">Remove</button></td>
+    </tr>`).join('');
+}
+
+/* ============================================================
+   SETUP FORM
+   ============================================================ */
+function loadSetup() {
+  const rs = S.setup;
+  [['monthlyRent','monthlyRent'],['rentDueDay','rentDueDay'],['leaseStart','leaseStart'],['leaseEnd','leaseEnd'],['payFreq','payFreq'],['lateFeeAmt','lateFeeAmt'],['gracePeriod','gracePeriod'],['secDeposit','secDeposit'],['initCredit','initCredit']]
+    .forEach(([id, key]) => { const el = $(id); if (el) el.value = rs[key] ?? ''; });
+}
+
+function saveSetup() {
+  const rs = S.setup;
+  [['monthlyRent',true],['rentDueDay',false],['lateFeeAmt',true],['gracePeriod',false],['secDeposit',true],['initCredit',true]].forEach(([id,f]) => { const el = $(id); if (el) rs[id] = f ? (parseFloat(el.value)||0) : (parseInt(el.value)||0); });
+  ['leaseStart','leaseEnd','payFreq'].forEach(id => { const el = $(id); if (el) rs[id] = el.value; });
+  Store.set('setup', rs);
+  refresh();
+  toast('Rent setup saved & ledger regenerated', 'success');
+}
+
+/* ============================================================
+   TENANT FORM
+   ============================================================ */
+function loadTenant() {
+  ['tenantName','propAddr','unitNum','cityState','bedrooms','landlordName','landlordPhone','landlordEmail']
+    .forEach(id => { const el = $(id); if (el) el.value = S.tenant[id] ?? ''; });
+}
+
+function saveTenant() {
+  ['tenantName','propAddr','unitNum','cityState','bedrooms','landlordName','landlordPhone','landlordEmail']
+    .forEach(id => { const el = $(id); if (el) S.tenant[id] = el.value; });
+  Store.set('tenant', S.tenant);
+  toast('Tenant info saved', 'success');
+}
+
+function clearTenant() {
+  if (!confirm('Clear all tenant info?')) return;
+  S.tenant = { ...DEFS.tenant };
+  Store.del('tenant');
+  loadTenant();
+  toast('Tenant info cleared', 'info');
+}
+
+/* ============================================================
+   PAYMENT MODAL
+   ============================================================ */
+function openPayModal() {
+  $('pDate').value = new Date().toISOString().split('T')[0];
+  $('pAmount').value = ''; $('pMethod').value = 'cash'; $('pRef').value = ''; $('pNotes').value = '';
+  $('payModal').classList.add('open');
+  setTimeout(() => $('pAmount').focus(), 100);
+}
+
+function closePayModal() { $('payModal').classList.remove('open'); }
+
+function addPayment() {
+  const date = $('pDate').value;
+  const amount = parseFloat($('pAmount').value);
+  if (!date) { toast('Enter a payment date', 'error'); return; }
+  if (!amount || amount <= 0) { toast('Enter a valid amount', 'error'); return; }
+  S.payments.push({ id: uid(), date, amount, method: $('pMethod').value, ref: $('pRef').value.trim(), notes: $('pNotes').value.trim() });
+  Store.set('payments', S.payments);
+  closePayModal(); refresh();
+  toast('Payment recorded — ' + fx(amount), 'success');
+}
+
+function removePayment(id) {
+  if (!confirm('Remove this payment record?')) return;
+  S.payments = S.payments.filter(p => p.id !== id);
+  Store.set('payments', S.payments);
+  refresh(); toast('Payment removed', 'info');
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+function goTo(secId, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('[data-sec]').forEach(l => l.classList.remove('active'));
+  const sec = $(secId);
+  if (sec) sec.classList.add('active');
+  document.querySelectorAll(`[data-sec="${secId}"]`).forEach(l => l.classList.add('active'));
+}
+
+/* ============================================================
+   EXPORT CSV
+   ============================================================ */
+function exportCSV() {
+  const rows = [['Date','Description','Type','Charge','Payment','Credit','Balance']];
+  S.ledger.forEach(e => rows.push([e.date, e.desc, e.type, e.charge||0, e.payment||0, e.credit||0, (e.balance||0).toFixed(2)]));
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], {type:'text/csv'})), download: `rent-ledger-${new Date().toISOString().split('T')[0]}.csv` });
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('CSV exported', 'success');
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+function toast(msg, type = 'info') {
+  const c = $('toastCont');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 3200);
+}
+
+/* ============================================================
+   MASTER REFRESH
+   ============================================================ */
+function refresh() {
+  buildLedger();
+  renderDash();
+  renderLedger();
+  renderCalc();
+  renderPayHist();
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(function init() {
+  loadSetup(); loadTenant();
+  refresh();
+
+  // Auto-save setup on input change (debounced)
+  let t;
+  ['monthlyRent','rentDueDay','leaseStart','leaseEnd','payFreq','lateFeeAmt','gracePeriod','secDeposit','initCredit']
+    .forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => { clearTimeout(t); t = setTimeout(saveSetup, 700); }); });
+
+  // Close modal on backdrop click
+  $('payModal').addEventListener('click', e => { if (e.target === $('payModal')) closePayModal(); });
+})();
+</script>
+</body>
+</html>
